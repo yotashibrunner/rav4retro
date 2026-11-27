@@ -99,7 +99,7 @@ async function stripeCheckout(order, { pickup = false } = {}) {
       },
     })),
     client_reference_id: String(order.id),
-    metadata: { order_id: String(order.id), order_number: order.number },
+    metadata: { site: 'rav4retro', order_id: String(order.id), order_number: order.number },
     success_url: `${base}/order/${order.number}?k=${order.access_key}&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: order.request_id
       ? `${base}/request/${order.request_id}?k=${db.prepare('SELECT access_key FROM requests WHERE id = ?').get(order.request_id)?.access_key || ''}`
@@ -135,6 +135,8 @@ function promoCode(session) {
 async function fulfill(orderId, session) {
   const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
   if (!order || order.status !== 'pending') return order;
+  // One Stripe account serves several stores; only accept sessions this store created.
+  if (!order.stripe_session || order.stripe_session !== session.id) return order;
   if (session.payment_status !== 'paid') return order;
 
   // webhook sessions don't include the promo code text; fetch it when a discount was used
