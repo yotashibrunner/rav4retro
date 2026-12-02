@@ -45,7 +45,7 @@ const partNo = p => `RR-${String(p.id).padStart(4, '0')}`;
 const ASSET_V = (() => { try { return Math.round(require('fs').statSync(require('path').join(__dirname, '..', 'public', 'style.css')).mtimeMs).toString(36); } catch { return '1'; } })();
 const stripe = (cls = '') => `<div class="stripe ${cls}" aria-hidden="true"><i></i><i></i><i></i></div>`;
 
-function layout(title, body, { admin = false, bare = false, home = false } = {}) {
+function layout(title, body, { admin = false, bare = false, home = false, desc = '', image = '', url = '', jsonld = null } = {}) {
   const name = getSetting('store_name');
   const ann = getSetting('announcement');
   const cats = getCategories();
@@ -54,10 +54,11 @@ function layout(title, body, { admin = false, bare = false, home = false } = {})
   const base = (process.env.BASE_URL || '').replace(/\/$/, '');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title ? `${title} | ${name}` : `${name}: ${getSetting('tagline')}`)}</title>
-<meta name="description" content="${esc(getSetting('intro'))}">
+<meta name="description" content="${esc(desc || getSetting('intro'))}">${url ? `<link rel="canonical" href="${esc(url)}"><meta property="og:url" content="${esc(url)}">` : ''}
 <meta name="theme-color" content="#151515">
-<meta property="og:title" content="${esc(title || name)}"><meta property="og:description" content="${esc(getSetting('intro'))}">
-<meta property="og:image" content="${base}/static/brand/og.png"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="${esc(title || name)}"><meta property="og:description" content="${esc(desc || getSetting('intro'))}"><meta property="og:site_name" content="${esc(name)}"><meta property="og:type" content="${jsonld ? 'product' : 'website'}">
+<meta property="og:image" content="${esc(image ? (image.startsWith('http') ? image : base + image) : base + '/static/brand/og.png')}"><meta name="twitter:card" content="summary_large_image">
+${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` : ''}
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,400..900;1,62..125,400..900&display=swap" rel="stylesheet">
@@ -217,6 +218,21 @@ function shop(products, { c, type, q }) {
   ${products.length ? `<div class="grid">${products.map(productCard).join('')}</div>` : `<div class="empty"><p>Nothing here yet.</p><a class="btn" href="/request?type=part_request">Request a part</a></div>`}`);
 }
 
+function productSeo(p) {
+  const base = (process.env.BASE_URL || '').replace(/\/$/, '');
+  const url = `${base}/p/${p.slug}`, abs = i => (i && !i.startsWith('http') ? base + i : i);
+  const plain = String(p.description || '').replace(/[#*_>`\[\]]/g, '').replace(/\s+/g, ' ').trim();
+  const desc = (p.fitment ? `Fits ${p.fitment}. ` : '') + plain;
+  const price = p.physical_enabled ? p.physical_price : p.digital_price;
+  const jsonld = { '@context': 'https://schema.org', '@type': 'Product', name: p.title, sku: partNo(p), mpn: partNo(p), url,
+    image: p.images.map(abs), description: desc.slice(0, 4900), brand: { '@type': 'Brand', name: getSetting('store_name') || 'RAV4 Retro' },
+    ...(p.oem_part ? { additionalProperty: [{ '@type': 'PropertyValue', name: 'OEM reference', value: p.oem_part }] } : {}),
+    offers: { '@type': 'Offer', url, priceCurrency: 'USD', price: (price / 100).toFixed(2), itemCondition: 'https://schema.org/NewCondition',
+      availability: p.stock != null && p.stock <= 0 ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
+      seller: { '@type': 'Organization', name: getSetting('store_name') || 'RAV4 Retro' } } };
+  return { desc: desc.slice(0, 300), image: p.images[0] || '', url, jsonld };
+}
+
 function product(p) {
   const cats = getCategories();
   const cat = cats.find(c => c.key === p.category);
@@ -261,7 +277,7 @@ function product(p) {
     </div>
   </div>
   <script>window.PRODUCT=${JSON.stringify({ id: p.id, physical: !!p.physical_enabled, digital: !!p.digital_enabled, out: outOfStock, pod: p.pod || null }).replace(/</g, '\\u003c')}</script>
-  <script src="/static/product.js"></script>`);
+  <script src="/static/product.js"></script>`, productSeo(p));
 }
 
 function cart() {

@@ -74,6 +74,28 @@ app.get('/p/:slug', (req, res) => {
 });
 
 
+// ---------- search engines / shopping feeds ----------
+const siteBase = () => (process.env.BASE_URL || '').replace(/\/$/, '');
+const xesc = s => String(s ?? '').replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
+app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nDisallow: /admin\nDisallow: /cart\nDisallow: /order/\nSitemap: ${siteBase()}/sitemap.xml\n`));
+app.get('/sitemap.xml', (req, res) => {
+  const b = siteBase(), urls = ['/', '/shop', '/request', ...activeProducts().map(p => `/p/${p.slug}`)];
+  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${xesc(b + u)}</loc></url>`).join('')}</urlset>`);
+});
+// Google Merchant Center product feed (free Shopping listings): add https://SITE/feed.xml as a scheduled fetch
+app.get('/feed.xml', (req, res) => {
+  const b = siteBase(), abs = i => (i && !i.startsWith('http') ? b + i : i), store = db.prepare("SELECT value FROM settings WHERE key = 'store_name'").get()?.value || 'RAV4 Retro';
+  const items = activeProducts().filter(p => p.physical_enabled && p.physical_price > 0 && p.images.length && !p.printify_id).map(p => {
+    const desc = ((p.fitment ? `Fits ${p.fitment}. ` : '') + String(p.description || '').replace(/[#*_>`]/g, '')).replace(/\s+/g, ' ').trim().slice(0, 4900);
+    return `<item><g:id>RR-${String(p.id).padStart(4, '0')}</g:id><title>${xesc(p.title)}</title><description>${xesc(desc)}</description><link>${xesc(b + '/p/' + p.slug)}</link>` +
+      `<g:image_link>${xesc(abs(p.images[0]))}</g:image_link>${p.images.slice(1, 10).map(i => `<g:additional_image_link>${xesc(abs(i))}</g:additional_image_link>`).join('')}` +
+      `<g:availability>${p.stock != null && p.stock <= 0 ? 'out_of_stock' : 'in_stock'}</g:availability><g:price>${(p.physical_price / 100).toFixed(2)} USD</g:price><g:condition>new</g:condition>` +
+      `<g:brand>${xesc(store)}</g:brand><g:mpn>RR-${String(p.id).padStart(4, '0')}</g:mpn><g:identifier_exists>no</g:identifier_exists>` +
+      `<g:google_product_category>888</g:google_product_category><g:product_type>Vehicle Parts &amp; Accessories &gt; Toyota RAV4 1996-2000</g:product_type></item>`;
+  });
+  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>${xesc(store)}</title><link>${xesc(b)}</link><description>${xesc(store)} parts</description>${items.join('')}</channel></rss>`);
+});
+
 app.get('/cart', (req, res) => res.send(views.cart()));
 app.get(['/terms', '/license', '/returns', '/privacy'], (req, res) => {
   const p = require('./legal').page(req.path.slice(1));
