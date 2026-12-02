@@ -52,7 +52,7 @@ function layout(title, body, { admin = false, bare = false, home = false, desc =
   const contact = getSetting('contact_email');
   const fb = getSetting('facebook_url');
   const base = (process.env.BASE_URL || '').replace(/\/$/, '');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="google-site-verification" content="2Ezob2BJl67R1ovvTi1Nkg6E-eNN53nUqx1S5YNTNsw">
 <title>${esc(title ? `${title} | ${name}` : `${name}: ${getSetting('tagline')}`)}</title>
 <meta name="description" content="${esc(desc || getSetting('intro'))}">${url ? `<link rel="canonical" href="${esc(url)}"><meta property="og:url" content="${esc(url)}">` : ''}
 <meta name="theme-color" content="#151515">
