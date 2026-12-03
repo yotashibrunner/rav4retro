@@ -1,4 +1,4 @@
-# RAV4 Retro — rav4retro.com
+# RAV4 Retro — rav4retro.net
 
 Parts store for first-gen (1996–2000) RAV4s. Node + Express + SQLite, Stripe Checkout, Resend email. No build step.
 
@@ -9,10 +9,10 @@ Parts store for first-gen (1996–2000) RAV4s. Node + Express + SQLite, Stripe C
 ## Deploy (Railway)
 1. Push this folder to a new GitHub repo (e.g. `rav4retro`).
 2. Railway: New Project → Deploy from GitHub → the repo. Attach a Volume at `/data`.
-3. Variables: `DATA_DIR=/data`, `ADMIN_PASSWORD`, `SESSION_SECRET` (long random), `ADMIN_EMAIL`, `BASE_URL=https://rav4retro.com`,
+3. Variables: `DATA_DIR=/data`, `ADMIN_PASSWORD`, `SESSION_SECRET` (long random), `ADMIN_EMAIL`, `BASE_URL=https://www.rav4retro.net`,
    `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`.
-4. Stripe webhook: `https://rav4retro.com/webhook/stripe`, event `checkout.session.completed`.
-5. Settings → Domains → add rav4retro.com and set the DNS record at your registrar.
+4. Stripe webhook: `https://www.rav4retro.net/webhook/stripe`, event `checkout.session.completed`.
+5. Settings → Domains → add rav4retro.net and set the DNS record at your registrar.
 
 ## Adding a product (Admin → Add a product)
 Name, price, category, photos (phone photos are fine; they're resized and GPS-stripped), description, Save.
