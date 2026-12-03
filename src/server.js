@@ -69,6 +69,7 @@ app.get('/shop', (req, res) => {
 
 app.get('/p/:slug', (req, res) => {
   const p = parseProduct(db.prepare('SELECT * FROM products WHERE slug = ? AND active = 1').get(req.params.slug));
+  if (!p) { const to = require('./db').slugRedirect(req.params.slug); if (to) return res.redirect(301, '/p/' + to); }
   if (!p) return res.status(404).send(views.message('Not found', '<p>That item isn\'t available. <a href="/shop">Back to shop</a></p>'));
   res.send(views.product(p));
 });

@@ -162,4 +162,25 @@ function slugify(s) {
   return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'item';
 }
 
-module.exports = { db, DATA_DIR, UPLOAD_DIR, FILE_DIR, REQUEST_DIR, getSetting, setSetting, getCategories, parseProduct, token, shortCode, slugify };
+// placeholder web addresses (e.g. /p/test) get a real one from the title; the old one 301s to it
+function fixPlaceholderSlugs() {
+  let map = {};
+  try { map = JSON.parse(getSetting('slug_redirects') || '{}'); } catch {}
+  const rows = db.prepare('SELECT id, slug, title FROM products').all().filter(r => /^(test|untitled|item|new-product|product)(-\d+)?$/i.test(r.slug));
+  for (const r of rows) {
+    const base = slugify(r.title);
+    if (!base || base === r.slug || /^(test|item)$/.test(base)) continue;
+    let slug = base, i = 2;
+    while (db.prepare('SELECT 1 FROM products WHERE slug = ? AND id != ?').get(slug, r.id)) slug = `${base}-${i++}`;
+    db.prepare('UPDATE products SET slug = ? WHERE id = ?').run(slug, r.id);
+    map[r.slug] = slug;
+    console.log('slug', r.slug, '->', slug);
+  }
+  if (rows.length) setSetting('slug_redirects', JSON.stringify(map));
+}
+try { fixPlaceholderSlugs(); } catch (e) { console.error('slug fix', e.message); }
+function slugRedirect(slug) {
+  try { return JSON.parse(getSetting('slug_redirects') || '{}')[slug] || null; } catch { return null; }
+}
+
+module.exports = { slugRedirect, db, DATA_DIR, UPLOAD_DIR, FILE_DIR, REQUEST_DIR, getSetting, setSetting, getCategories, parseProduct, token, shortCode, slugify };
