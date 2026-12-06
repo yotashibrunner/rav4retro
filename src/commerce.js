@@ -34,6 +34,7 @@ function priceLine(p, it) {
     opts.push(`${w}" × ${d}" (${area.toFixed(2)} sq ft)`);
     Object.assign(extra, { w, d });
   }
+  if (!(unit > 0)) return { error: `${p.title}: price not set yet, message us to order` };
   if (p.colors.length) {
     const c = p.colors.includes(it.color) ? it.color : p.colors[0];
     opts.push(`Color: ${c}`);
