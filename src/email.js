@@ -63,7 +63,7 @@ async function orderShipped(order) {
 
 async function requestReceived(r) {
   const url = `${base()}/request/${r.id}?k=${r.access_key}`;
-  await send(r.email, `Request ${r.number} received`, wrap(`<p>We received your request <b>${esc(r.title || r.number)}</b>. We'll review it and send a quote, typically within 1–2 business days.</p><p><a href="${url}">Check status</a></p>`));
+  await send(r.email, `Request ${r.number} received`, wrap(`<p>Thanks for your request: <b>${esc(r.title || r.number)}</b>. It's on our list. We build the most-asked-for parts first, and we'll email you if we make this one.</p><p><a href="${url}">Check status</a></p>`));
   await send(process.env.ADMIN_EMAIL, `New request ${r.number}: ${r.title || r.type}`, wrap(`<p><b>${esc(r.type)}</b> from ${esc(r.name)} (${esc(r.email)})</p><p>${esc(r.details).slice(0, 800)}</p><p><a href="${base()}/admin/requests/${r.id}">Open in admin</a></p>`));
 }
 

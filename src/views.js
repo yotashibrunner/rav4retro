@@ -305,7 +305,7 @@ function requestForm(prefill = {}, error = '') {
   const t = prefill.type || 'part_request';
   return layout('Request a part', `
   <h1 class="page">Request a part</h1>
-  <p class="lede">Tell us what's broken or missing. Photos of the part (or the empty spot where it goes) help most. If we can make it, you'll get a price by email. Nothing is charged until you approve it.</p>
+  <p class="lede">Tell us which part is broken, missing or impossible to find. We read every request and build the most-asked-for parts first. Photos of the part (or the empty spot where it goes) help most. If we make yours, we'll email you when it's in the shop.</p>
   ${error ? `<div class="notice err">${esc(error)}</div>` : ''}
   <form class="form" method="post" action="/request" enctype="multipart/form-data">
     <label>What kind of job?<select name="type" id="rtype">${Object.entries(REQUEST_TYPES).map(([k, v]) => `<option value="${k}" ${k === t ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
@@ -352,7 +352,7 @@ function requestStatus(r, flash) {
      <form method="post" action="/request/${r.id}/pay?k=${esc(r.access_key)}"><button class="btn">Approve &amp; pay ${money(total)}</button></form>
      <form method="post" action="/request/${r.id}/decline?k=${esc(r.access_key)}" onsubmit="return confirm('Decline this quote?')"><button class="linkbtn">No thanks, decline</button></form>
    </div>` : ''}
-  ${['new', 'reviewing'].includes(r.status) ? '<p>Your request is being reviewed. You\'ll receive an email when the quote is ready.</p>' : ''}
+  ${['new', 'reviewing'].includes(r.status) ? '<p>Thanks, it\'s on our list. We build the most-requested parts first and will email you if we make this one.</p>' : ''}
   <dl class="kv">
     <dt>Type</dt><dd>${esc(REQUEST_TYPES[r.type] || r.type)}</dd>
     ${r.vehicle ? `<dt>Vehicle</dt><dd>${esc(r.vehicle)}</dd>` : ''}${r.dimensions ? `<dt>Dimensions</dt><dd>${esc(r.dimensions)}</dd>` : ''}
