@@ -72,7 +72,7 @@ ${ann && !admin ? `<div class="announce">${esc(ann)}</div>` : ''}
   <nav aria-label="Main">${admin ? `
     <a href="/admin/products">Products</a><a href="/admin/orders">Orders</a><a href="/admin/requests">Requests</a><a href="/admin/photos">Photos</a><a href="/admin/settings">Settings</a><a href="/" target="_blank">View site</a>
   ` : `
-    <a href="/shop">Shop</a><a class="hide-sm" href="/request">Request a part</a><a class="hide-sm" href="/#about">About</a>
+    <a href="/shop">Shop</a><a href="/carpet">Carpet</a><a class="hide-sm" href="/request">Request a part</a><a class="hide-sm" href="/#about">About</a>
     <a href="/cart" class="cart-link">Cart <span id="cart-count">0</span></a>`}
   </nav>
 </div>${admin || home ? '' : stripe('thin')}</header>
@@ -81,7 +81,7 @@ ${admin ? '' : `<footer class="foot">${stripe()}<div class="foot-word" aria-hidd
   <div class="foot-brand"><img src="/static/brand/rr-logo-reverse.svg" alt="${esc(name)}" width="240" height="41">
     <p>${esc(getSetting('tagline'))} Printed in Ohio.</p>
     ${contact ? `<p><a href="mailto:${esc(contact)}">${esc(contact)}</a></p>` : ''}${fb ? `<p><a href="${esc(fb)}" rel="noopener">Facebook</a></p>` : ''}</div>
-  <div><h2>Shop</h2>${cats.map(c => `<a href="/shop?c=${esc(c.key)}">${esc(navLabel(c.label))}</a>`).join('')}<a href="/shop?type=stl">Printable files</a></div>
+  <div><h2>Shop</h2>${cats.map(c => `<a href="${c.key === 'carpet' ? '/carpet' : `/shop?c=${esc(c.key)}`}">${esc(navLabel(c.label))}</a>`).join('')}<a href="/shop?type=stl">Printable files</a></div>
   <div><h2>Help</h2><a href="/request">Request a part</a><a href="/returns">Returns</a><a href="/#about">About</a><a href="/cart">Cart</a></div>
   <div><h2>Legal</h2><a href="/terms">Terms of sale</a><a href="/license">File license</a><a href="/privacy">Privacy</a></div>
 </div><div class="wrap legal"><span>© ${new Date().getFullYear()} ${esc(name)}</span><span>Not affiliated with Toyota. RAV4 is a trademark of Toyota Motor Corporation and is used here only to describe fitment. All parts are aftermarket.</span></div></footer>`}
@@ -90,7 +90,7 @@ ${admin ? '' : `<footer class="foot">${stripe()}<div class="foot-word" aria-hidd
 
 function cardPrice(p) {
   if (p.printify_id && p.pod && new Set(p.pod.variants.map(v => v.price)).size > 1) return 'from ' + money(p.physical_price);
-  if (p.physical_enabled) return money(p.physical_price);
+  if (p.physical_enabled) return p.physical_price > 0 || p.pricing_mode === 'sqft' ? money(p.physical_price) : 'Price coming soon';
   return money(p.digital_price);
 }
 function productCard(p) {
@@ -163,7 +163,7 @@ function home(products) {
     <div class="sec-row"><h2>${rest.length ? 'In the shop' : 'The shop'}</h2><a class="text-link" href="/shop">See everything</a></div>
     ${rest.length ? `<div class="grid">${rest.map(productCard).join('')}</div>`
       : drop ? '' : `<div class="empty"><p>First parts drop soon. Tell us what you need in the meantime.</p><a class="btn" href="/request">Request a part</a></div>`}
-    <div class="cats">${cats.map(c => `<a href="/shop?c=${esc(c.key)}"><b>${esc(navLabel(c.label))}</b><span>${count(c.key) ? `${count(c.key)} part${count(c.key) > 1 ? 's' : ''}` : 'Coming soon'}</span></a>`).join('')}</div>
+    <div class="cats">${cats.map(c => `<a href="${c.key === 'carpet' ? '/carpet' : `/shop?c=${esc(c.key)}`}"><b>${esc(navLabel(c.label))}</b><span>${count(c.key) ? `${count(c.key)} part${count(c.key) > 1 ? 's' : ''}` : 'Coming soon'}</span></a>`).join('')}</div>
   </section>
 
   <section class="wrap sec how">
@@ -238,8 +238,9 @@ function product(p) {
   const cat = cats.find(c => c.key === p.category);
   const both = p.physical_enabled && p.digital_enabled;
   const outOfStock = p.stock != null && p.stock <= 0;
+  const noPrice = p.physical_enabled && !p.pod && p.pricing_mode !== 'sqft' && !(p.physical_price > 0) && !p.digital_enabled;
   return layout(p.title, `
-  <p class="crumbs"><a href="/shop">Shop</a>${cat ? ` / <a href="/shop?c=${esc(cat.key)}">${esc(navLabel(cat.label))}</a>` : ''}</p>
+  <p class="crumbs"><a href="/shop">Shop</a>${cat ? ` / <a href="${cat.key === 'carpet' ? '/carpet' : `/shop?c=${esc(cat.key)}`}">${esc(navLabel(cat.label))}</a>` : ''}</p>
   <div class="pdp">
     <div class="gallery">${p.images.length ? `<img id="main-img" src="${esc(p.images[0])}" alt="${esc(p.title)}">
       ${p.images.length > 1 ? `<div class="thumbs">${p.images.map(i => `<img src="${esc(i)}" alt="" onclick="document.getElementById('main-img').src=this.src">`).join('')}</div>` : ''}` : '<div class="noimg big">Photo coming</div>'}</div>
@@ -266,11 +267,11 @@ function product(p) {
         </div>
         ${p.pod ? '' : '<label>Notes <span class="muted">(optional)</span><input id="notes" maxlength="200" placeholder="Special instructions"></label>'}
         ${p.digital_enabled ? '<p class="small muted license-note">Files are for personal, non-commercial printing only. No sharing or selling files or prints. <a href="/license">File license</a></p>' : ''}
-        <p class="small muted">${p.pod ? 'Made to order' : outOfStock ? '<b>Out of stock.</b> The file is still available.' : p.stock != null ? `${p.stock} in stock` : 'Printed to order'}${p.lead_time ? ` · ships in ${esc(p.lead_time)}` : ''}</p>
+        <p class="small muted">${p.pod ? 'Made to order' : outOfStock ? '<b>Out of stock.</b> The file is still available.' : p.stock != null ? `${p.stock} in stock` : (p.category === 'carpet' ? 'Made to order' : 'Printed to order')}${p.lead_time ? ` · ships in ${esc(p.lead_time)}` : ''}</p>
         <p class="small muted" id="pod-na" hidden>That combination isn't available. Try another size or color.</p>
       </div>
       <div class="dig-opts" ${p.physical_enabled ? 'hidden' : ''}><p class="small muted">Instant download after checkout${p.stl_name ? ` · <code>${esc(p.stl_name)}</code>` : ''}. Personal use only.</p></div>
-      <button class="btn full" id="add">Add to cart</button>
+      ${noPrice ? `<p class="notice">Price coming soon. <a href="/request?type=part_request&title=${encodeURIComponent('Order: ' + p.title)}">Message us</a> to order now.</p>` : '<button class="btn full" id="add">Add to cart</button>'}
       <p id="added" class="ok" hidden>Added. <a href="/cart">Go to cart</a></p>
       <div class="desc">${nl2br(p.description)}</div>
       ${p.fitment ? `<p class="small muted">Not sure it fits? <a href="/request?type=part_request&title=${encodeURIComponent('Fitment question: ' + p.title)}">Ask before you buy</a>.</p>` : ''}
