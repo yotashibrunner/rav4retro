@@ -479,7 +479,7 @@ router.post('/photos/:key/clear', (req, res) => {
 
 // ---------- settings ----------
 const SETTINGS = [
-  ['store_name', 'Store name'], ['tagline', 'Tagline (home headline)'], ['announcement', 'Announcement bar (blank = hidden)'],
+  ['store_name', 'Store name'], ['tagline', 'Tagline (home headline)'], ['announcement', 'Announcement bar (blank = hidden)'], ['sale_pct', 'Sitewide sale % off printed parts (0 = no sale)', 'number'], ['sale_ends', 'Sale last day (YYYY-MM-DD, Eastern; blank = no end)'],
   ['intro', 'Homepage intro', 'textarea'], ['about', 'About text', 'textarea'], ['contact_email', 'Public contact email (footer)'], ['facebook_url', 'Facebook page link (footer)'], ['next_drop', 'Next drop teaser on the home page (e.g. "Friday: something for the rear hatch"). Blank hides it.'], ['categories', 'Categories — one per line: key|Label', 'textarea'],
   ['shipping_flat', 'Flat shipping (cents)', 'number'], ['free_shipping_over', 'Free shipping over (cents, 0 = never; US only)', 'number'], ['ship_from_name', 'Label return address: name'], ['ship_from_street', 'Return address: street'], ['ship_from_city', 'Return address: city'], ['ship_from_state', 'Return address: state (2 letters)'], ['ship_from_zip', 'Return address: ZIP'], ['ship_from_phone', 'Return address: phone (needed for some international labels)'], ['parcel_default', 'Default box for labels: LxWxH inches, weight lb (e.g. 10x8x4, 1)'],
   ['intl_shipping', 'International shipping, one country per line: CODE|Name|price in dollars (e.g. AU|Australia|30.00). Delete a line to stop shipping there.', 'textarea'],

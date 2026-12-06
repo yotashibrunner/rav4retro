@@ -1,4 +1,4 @@
-const { getSetting, getCategories } = require('./db');
+const { getSetting, getCategories, salePct, salePrice } = require('./db');
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = c => '$' + (Number(c || 0) / 100).toFixed(2);
@@ -47,7 +47,8 @@ const stripe = (cls = '') => `<div class="stripe ${cls}" aria-hidden="true"><i><
 
 function layout(title, body, { admin = false, bare = false, home = false, desc = '', image = '', url = '', jsonld = null } = {}) {
   const name = getSetting('store_name');
-  const ann = getSetting('announcement');
+  const sp = salePct(), ends = getSetting('sale_ends');
+  const ann = sp ? `Holiday sale: ${sp}% off everything${ends ? ` through ${new Date(ends + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}. Discount shows in your cart.` : getSetting('announcement');
   const cats = getCategories();
   const contact = getSetting('contact_email');
   const fb = getSetting('facebook_url');
@@ -90,8 +91,9 @@ ${admin ? '' : `<footer class="foot">${stripe()}<div class="foot-word" aria-hidd
 
 function cardPrice(p) {
   if (p.printify_id && p.pod && new Set(p.pod.variants.map(v => v.price)).size > 1) return 'from ' + money(p.physical_price);
-  if (p.physical_enabled) return money(p.physical_price);
-  return money(p.digital_price);
+  const sale = c => (salePct() && !p.printify_id ? `<s style="opacity:.55;font-weight:400">${money(c)}</s> ${money(salePrice(c))}` : money(c));
+  if (p.physical_enabled) return sale(p.physical_price);
+  return sale(p.digital_price);
 }
 function productCard(p) {
   const cat = getCategories().find(c => c.key === p.category);
@@ -251,6 +253,7 @@ function product(p) {
         ${p.fitment ? `<div class="wide"><span>Fits</span><b>${esc(p.fitment)}</b></div>` : ''}
       </div>
       <div class="price big" id="price"></div>
+      ${salePct() && !p.printify_id ? `<p class="small" style="margin:-6px 0 10px;color:#b45309"><b>${salePct()}% off</b>, taken off in your cart.</p>` : ''}
       ${both ? `<div class="variant">
         <label><input type="radio" name="variant" value="physical" checked ${outOfStock ? 'disabled' : ''}> Printed part</label>
         <label><input type="radio" name="variant" value="digital" ${outOfStock ? 'checked' : ''}> STL file</label></div>`

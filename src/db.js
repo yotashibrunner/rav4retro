@@ -184,3 +184,16 @@ function slugRedirect(slug) {
 }
 
 module.exports = { slugRedirect, db, DATA_DIR, UPLOAD_DIR, FILE_DIR, REQUEST_DIR, getSetting, setSetting, getCategories, parseProduct, token, shortCode, slugify };
+
+// ---------- sitewide sale (Admin > Settings: sale_pct, sale_ends) ----------
+function salePct() {
+  const pct = Math.max(0, Math.min(50, parseInt(getSetting('sale_pct'), 10) || 0));
+  if (!pct) return 0;
+  const ends = String(getSetting('sale_ends') || '').trim();
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+  return !ends || today <= ends ? pct : 0;
+}
+const salePrice = cents => { const pct = salePct(); return pct && cents ? Math.round(cents * (100 - pct) / 100) : cents; };
+module.exports.salePct = salePct;
+module.exports.salePrice = salePrice;
+
