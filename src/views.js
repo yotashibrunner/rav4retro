@@ -48,7 +48,7 @@ const stripe = (cls = '') => `<div class="stripe ${cls}" aria-hidden="true"><i><
 function layout(title, body, { admin = false, bare = false, home = false, desc = '', image = '', url = '', jsonld = null } = {}) {
   const name = getSetting('store_name');
   const sp = salePct(), ends = getSetting('sale_ends');
-  const ann = sp ? `Holiday sale: ${sp}% off everything${ends ? ` through ${new Date(ends + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}. Discount shows in your cart.` : getSetting('announcement');
+  const ann = sp ? `Holiday sale: ${sp}% off all parts${ends ? ` through ${new Date(ends + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}. Discount shows in your cart.` : getSetting('announcement');
   const cats = getCategories();
   const contact = getSetting('contact_email');
   const fb = getSetting('facebook_url');
