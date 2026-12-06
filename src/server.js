@@ -78,6 +78,19 @@ app.get('/p/:slug', (req, res) => {
 // ---------- search engines / shopping feeds ----------
 const siteBase = () => (process.env.BASE_URL || '').replace(/\/$/, '');
 const xesc = s => String(s ?? '').replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
+// ops summary for the Fab Lab "Today" page. Auth: HMAC of the shared Stripe secret (both sites use the same key), no extra env var.
+app.get('/ops/summary', (req, res) => {
+  const key = process.env.OPS_TOKEN || process.env.STRIPE_SECRET_KEY || '';
+  const want = key && require('crypto').createHmac('sha256', key).update('ops-summary-v1').digest('hex');
+  const got = String(req.query.t || '');
+  if (!want || got.length !== want.length || !require('crypto').timingSafeEqual(Buffer.from(got), Buffer.from(want))) return res.status(404).send('Not found');
+  const orders = db.prepare("SELECT id, number, status, name, total, items, paid_at, created_at FROM orders WHERE status IN ('paid','printing') AND has_physical = 1 ORDER BY paid_at").all()
+    .map(o => ({ id: o.id, number: o.number, status: o.status, name: o.name, total: o.total, paid_at: o.paid_at, items: (() => { try { return JSON.parse(o.items).map(i => `${i.qty || i.quantity || 1}x ${i.title || i.name || ''}`.trim()); } catch { return []; } })() }));
+  let requests = [];
+  try { requests = db.prepare("SELECT id, number, status, name, title, created_at FROM requests WHERE status IN ('new','reviewing','accepted','paid','in_progress') ORDER BY id").all(); } catch {}
+  res.json({ at: new Date().toISOString(), orders, requests });
+});
+
 app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nDisallow: /admin\nDisallow: /cart\nDisallow: /order/\nSitemap: ${siteBase()}/sitemap.xml\n`));
 app.get('/sitemap.xml', (req, res) => {
   const b = siteBase(), urls = ['/', '/shop', '/request', ...activeProducts().map(p => `/p/${p.slug}`)];
