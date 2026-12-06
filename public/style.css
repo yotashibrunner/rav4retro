@@ -382,3 +382,5 @@ details.more[open] summary { margin-bottom: 16px; }
 .cp-group .sec-row h2 { font-size: clamp(24px, 3vw, 32px); }
 .cp-foot { flex-wrap: wrap; gap: 6px 10px; }
 .page-head .lede { margin-top: 12px; }
+.cp-lr { display: inline-block; font-size: 11.5px; font-weight: 800; letter-spacing: .04em; padding: 1px 6px; border: 1px solid var(--ink); border-radius: 3px; vertical-align: 2px; margin-left: 4px; }
+.cp-drive b { font-weight: 800; }

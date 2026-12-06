@@ -262,9 +262,11 @@ function product(p) {
           <p class="small muted">Measure the inside of the drawer. ${money(p.sqft_price)}/sq ft${p.min_price ? `, ${money(p.min_price)} minimum` : ''}.</p>` : ''}
         <div class="row-opts">
         ${p.pod ? p.pod.options.map((o, i) => `<label>${esc(o.name.replace(/s$/, ''))}<select class="pod-opt" data-i="${i}">${o.values.map(v => `<option>${esc(v)}</option>`).join('')}</select></label>`).join('') : ''}
+        ${!p.pod && p.sides.length ? `<label>Drive side<select id="side"><option value="">Choose…</option>${p.sides.map(s => `<option value="${esc(s)}">${esc(({ LHD: 'LHD (left)', RHD: 'RHD (right)' })[s.toUpperCase()] || s)}</option>`).join('')}</select></label>` : ''}
         ${!p.pod && p.colors.length ? `<label>Color<select id="color">${p.colors.map(c => `<option>${esc(c)}</option>`).join('')}</select></label>` : ''}
         ${p.pricing_mode !== 'sqft' ? `<label class="qty-l">Qty<input type="number" id="qty" value="1" min="1" max="${p.stock != null ? Math.max(p.stock, 1) : 50}"></label>` : ''}
         </div>
+        ${!p.pod && p.sides.length ? '<p class="small muted">LHD: steering wheel on the left (US, Canada). RHD: steering wheel on the right (Japan, UK, Australia, NZ).</p>' : ''}
         ${p.pod ? '' : '<label>Notes <span class="muted">(optional)</span><input id="notes" maxlength="200" placeholder="Special instructions"></label>'}
         ${p.digital_enabled ? '<p class="small muted license-note">Files are for personal, non-commercial printing only. No sharing or selling files or prints. <a href="/license">File license</a></p>' : ''}
         <p class="small muted">${p.pod ? 'Made to order' : outOfStock ? '<b>Out of stock.</b> The file is still available.' : p.stock != null ? `${p.stock} in stock` : (p.category === 'carpet' ? 'Made to order' : 'Printed to order')}${p.lead_time ? ` · ships in ${esc(p.lead_time)}` : ''}</p>
