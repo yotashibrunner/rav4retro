@@ -269,7 +269,7 @@ function product(p) {
         </div>
         ${p.pod ? '' : '<label>Notes <span class="muted">(optional)</span><input id="notes" maxlength="200" placeholder="Special instructions"></label>'}
         ${p.digital_enabled ? '<p class="small muted license-note">Files are for personal, non-commercial printing only. No sharing or selling files or prints. <a href="/license">File license</a></p>' : ''}
-        <p class="small muted">${p.pod ? 'Made to order' : outOfStock ? '<b>Out of stock.</b> The file is still available.' : p.stock != null ? `${p.stock} in stock` : 'Printed to order'}${p.lead_time ? ` · ships in ${esc(p.lead_time)}` : ''}</p>
+        <p class="small muted">${p.pod ? 'Made to order' : outOfStock ? '<b>Out of stock.</b> The file is still available.' : p.stock != null ? `${p.stock} in stock` : 'Made to order'}${p.lead_time ? ` · ships in ${esc(p.lead_time)}` : ''}</p>
         <p class="small muted" id="pod-na" hidden>That combination isn't available. Try another size or color.</p>
       </div>
       <div class="dig-opts" ${p.physical_enabled ? 'hidden' : ''}><p class="small muted">Instant download after checkout${p.stl_name ? ` · <code>${esc(p.stl_name)}</code>` : ''}. Personal use only.</p></div>
