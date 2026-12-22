@@ -8,8 +8,8 @@ const money = c => '$' + (Number(c || 0) / 100).toFixed(2);
 
 function priceLine(p, it) {
   const r = basePriceLine(p, it);
-  const { salePrice, salePct } = require('./db');
-  if (!r.error && !r.printify_id && salePct() && r.unit) { r.unit_full = r.unit; r.unit = salePrice(r.unit); r.desc = [r.desc, `${salePct()}% off sale`].filter(Boolean).join(' · '); }
+  const { salePrice, salePct, saleExcluded } = require('./db');
+  if (!r.error && !r.printify_id && !saleExcluded(p) && salePct() && r.unit) { r.unit_full = r.unit; r.unit = salePrice(r.unit); r.desc = [r.desc, `${salePct()}% off sale`].filter(Boolean).join(' · '); }
   return r;
 }
 
