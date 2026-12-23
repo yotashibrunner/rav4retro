@@ -384,3 +384,16 @@ details.more[open] summary { margin-bottom: 16px; }
 .page-head .lede { margin-top: 12px; }
 .cp-lr { display: inline-block; font-size: 11.5px; font-weight: 800; letter-spacing: .04em; padding: 1px 6px; border: 1px solid var(--ink); border-radius: 3px; vertical-align: 2px; margin-left: 4px; }
 .cp-drive b { font-weight: 800; }
+
+/* vendors */
+.sold-by { margin: -4px 0 14px; font-size: 15px; color: var(--muted); }
+.sold-by a { color: var(--ink); font-weight: 600; }
+.checklist { margin: 8px 0 0 20px; padding: 0; }
+.checklist li { margin: 4px 0; }
+.checklist li.done { color: var(--muted); }
+.vo-box { border: 1px solid var(--rule); border-radius: 6px; padding: 10px 14px; margin-bottom: 12px; background: var(--white); }
+.vo-box p { margin: 4px 0; }
+.vo-ship { margin: 10px 0 18px; }
+.vo-ship p { margin: 4px 0; }
+form.inline + form.inline { margin-left: 10px; }
+.two + h2 { margin-top: 30px; }

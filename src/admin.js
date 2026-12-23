@@ -55,7 +55,7 @@ const dt = s => (s ? new Date(s.replace(' ', 'T') + (s.includes('Z') ? '' : 'Z')
 // ---------- dashboard ----------
 router.get('/', (req, res) => {
   const count = (sql, ...p) => db.prepare(sql).get(...p).n;
-  const toShip = count("SELECT COUNT(*) n FROM orders WHERE status IN ('paid','printing') AND has_physical = 1");
+  const toShip = count("SELECT COUNT(*) n FROM orders WHERE status IN ('paid','printing') AND has_physical = 1 AND COALESCE(vendor_only,0) = 0");
   const newReq = count("SELECT COUNT(*) n FROM requests WHERE status IN ('new','reviewing')");
   const rev30 = db.prepare("SELECT COALESCE(SUM(total),0) n FROM orders WHERE status NOT IN ('pending','cancelled') AND paid_at >= datetime('now','-30 days')").get().n;
   const orders30 = count("SELECT COUNT(*) n FROM orders WHERE status NOT IN ('pending','cancelled') AND paid_at >= datetime('now','-30 days')");
@@ -86,10 +86,10 @@ function requestsTable(rows) {
 // ---------- orders ----------
 router.get('/orders', (req, res) => {
   const s = req.query.s || 'open';
-  const where = { open: "status IN ('paid','printing')", all: "status != 'pending'", pending: "status = 'pending'" }[s] || 'status = ?';
+  const where = { open: "status IN ('paid','printing') AND COALESCE(vendor_only,0) = 0", vendor: "COALESCE(vendor_only,0) = 1 AND status != 'pending'", all: "status != 'pending'", pending: "status = 'pending'" }[s] || 'status = ?';
   const rows = db.prepare(`SELECT * FROM orders WHERE ${where} ORDER BY id DESC LIMIT 300`).all(...(where.includes('?') ? [s] : []));
   const tab = (k, l) => `<a class="${s === k ? 'on' : ''}" href="/admin/orders?s=${k}">${l}</a>`;
-  res.send(page('Orders', `<h1 class="page">Orders</h1><div class="filters">${tab('open', 'To do')}${tab('shipped', 'Shipped')}${tab('complete', 'Complete')}${tab('all', 'All paid')}${tab('pending', 'Abandoned')}${tab('cancelled', 'Cancelled')}</div>${ordersTable(rows)}`));
+  res.send(page('Orders', `<h1 class="page">Orders</h1><div class="filters">${tab('open', 'To do')}${tab('shipped', 'Shipped')}${tab('complete', 'Complete')}${tab('vendor', 'Vendor only')}${tab('all', 'All paid')}${tab('pending', 'Abandoned')}${tab('cancelled', 'Cancelled')}</div>${ordersTable(rows)}`));
 });
 
 const shipping = require('./shipping');
@@ -162,6 +162,7 @@ router.get('/orders/:id', (req, res) => {
   </div><div>
     <h3>Customer</h3><p>${esc(o.name || '—')}<br><a href="mailto:${esc(o.email)}">${esc(o.email || '')}</a><br>${esc(o.phone || '')}</p>
     ${addr?.address ? `<h3>Ship to</h3><p class="addr">${esc(addr.name)}<br>${esc(addr.address.line1)}${addr.address.line2 ? '<br>' + esc(addr.address.line2) : ''}<br>${esc(addr.address.city)}, ${esc(addr.address.state)} ${esc(addr.address.postal_code)}${addr.address.country && addr.address.country !== 'US' ? '<br><b>' + esc(addr.address.country) + '</b>' : ''}</p>${labelPanel(o)}` : o.has_physical ? '<p class="muted">No shipping address (pickup).</p>' : ''}
+    ${require('./vendors').adminOrderPanel(o)}
     ${lines.some(l => l.printify_id) ? `<h3>Printify</h3><p class="small">${o.printify_order_id ? `Sent · order <a target="_blank" href="https://printify.com/app/order/${esc(o.printify_order_id)}">${esc(o.printify_order_id)} ↗</a> · ${esc(o.printify_status || '')}` : o.status === 'pending' ? 'Sends after payment.' : `<b>Not sent.</b> ${esc(o.printify_status || '')}`}</p>
       ${!o.printify_order_id && o.status !== 'pending' && o.status !== 'cancelled' ? `<form class="inline" method="post" action="/admin/orders/${o.id}/printify"><button class="btn sm">Send to Printify</button></form>` : ''}` : ''}
     <p class="small muted">Created ${dt(o.created_at)}${o.paid_at ? ` · Paid ${dt(o.paid_at)}` : ''}${o.shipped_at ? ` · Shipped ${dt(o.shipped_at)}` : ''}</p>
@@ -184,6 +185,7 @@ router.post('/orders/:id', async (req, res) => {
   if (status === 'shipped' && o.status !== 'shipped' && req.body.notify) {
     email.orderShipped(db.prepare('SELECT * FROM orders WHERE id = ?').get(o.id)).catch(e => console.error(e.message));
   }
+  if (status === 'cancelled' && o.status !== 'cancelled') require('./vendors').onCancel(o.id);
   if (o.request_id && ['shipped', 'complete'].includes(status)) db.prepare("UPDATE requests SET status = 'done' WHERE id = ?").run(o.request_id);
   res.redirect(`/admin/orders/${o.id}`);
 });
@@ -304,6 +306,7 @@ const productUpload = multer({
 router.get('/products', (req, res) => {
   const rows = db.prepare('SELECT * FROM products ORDER BY active DESC, sort ASC, id DESC').all().map(parseProduct);
   const cats = Object.fromEntries(getCategories().map(c => [c.key, c.label]));
+  const vendorNames = Object.fromEntries(db.prepare('SELECT id, name FROM vendors').all().map(v => [v.id, v.name]));
   const pf = require('./printify');
   const st = pf.status();
   const podBar = pf.enabled() ? `<div class="notice">Merch from Printify (shop ${esc(process.env.PRINTIFY_SHOP_ID)}) syncs every 30 min${st.at ? ` · last sync ${dt(st.at.replace('T', ' ').replace(/\..*/, ''))}, ${st.count} products` : ''}${st.error ? ` · <b>last error:</b> ${esc(st.error)}` : ''}${req.query.synced ? ' · <b>synced just now</b>' : ''}${req.query.hooked ? ' · <b>shipping updates connected</b>' : ''}
@@ -313,7 +316,7 @@ router.get('/products', (req, res) => {
   res.send(page('Products', `<h1 class="page">Products <a class="btn sm" href="/admin/products/new">Add a product</a></h1>${podBar}
   <table class="tbl"><tr><th></th><th>Product</th><th>Printed</th><th>STL</th><th>Stock</th><th></th></tr>${rows.map(p => `<tr class="${p.active ? '' : 'dim'}">
     <td>${p.images[0] ? `<img class="mini" src="${esc(p.images[0])}" alt="">` : ''}</td>
-    <td><a href="/admin/products/${p.id}">${esc(p.title)}</a><br><span class="small muted">${esc(cats[p.category] || p.category)}${p.printify_id ? ' · Printify' : ''}${p.featured ? ' · ★ featured' : ''}${p.active ? '' : ' · hidden'}</span></td>
+    <td><a href="/admin/products/${p.id}">${esc(p.title)}</a><br><span class="small muted">${esc(cats[p.category] || p.category)}${p.printify_id ? ' · Printify' : ''}${p.vendor_id ? ` · <b>${esc(vendorNames[p.vendor_id] || 'vendor')}</b>` : ''}${p.review === 'pending' ? ' · <span class="pill s-pending">review</span>' : ''}${p.featured ? ' · ★ featured' : ''}${p.active ? '' : ' · hidden'}</span></td>
     <td>${p.physical_enabled ? (p.pricing_mode === 'sqft' ? `${money(p.sqft_price)}/sq ft` : p.printify_id ? podPriceCell(p) : money(p.physical_price)) : '—'}</td>
     <td>${p.digital_enabled ? money(p.digital_price) + (p.stl_path ? '' : ' <span class="pill s-cancelled">no file</span>') : '—'}</td>
     <td>${p.stock == null ? 'to order' : p.stock}</td><td><a target="_blank" href="/p/${esc(p.slug)}">view ↗</a></td></tr>`).join('')}</table>
@@ -343,6 +346,7 @@ function productForm(p) {
       <label>Category<select name="category">${getCategories().map(c => `<option value="${esc(c.key)}" ${c.key === p.category ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label>
       <label>Fits<input name="fitment" maxlength="160" value="${esc(p.fitment ?? (n ? "'96–'00 RAV4, 2- & 4-door" : ''))}"></label>
     </div>
+    ${require('./vendors').adminProductFields(p)}
     <label>Photos${(p.images || []).length ? ' (add more)' : ''}<input type="file" name="images" multiple accept="image/*"></label>
     <p class="small muted" style="margin-top:-10px">Straight from your phone is fine. Photos are resized and their location data is removed. The first photo is the main one.</p>
     ${(p.images || []).length ? `<div class="imgedit">${p.images.map(i => `<label><img src="${esc(i)}" alt=""><span><input type="checkbox" name="remove_images" value="${esc(i)}"> remove</span></label>`).join('')}</div>` : ''}
@@ -423,6 +427,7 @@ router.post('/products/:id', productUpload, async (req, res) => {
   } else {
     id = existing.id;
     db.prepare(`UPDATE products SET ${Object.keys(row).map(c => `${c} = @${c}`).join(', ')} WHERE id = @id`).run({ ...row, id });
+    require('./vendors').saveAdminProductFields(id, b);
   }
   res.redirect(`/admin/products/${id}`);
 });
@@ -507,5 +512,8 @@ router.post('/settings', async (req, res) => {
   if (pf.enabled() && getSetting('merch_margin') !== before) await pf.sync().catch(e => console.error('Printify resync', e.message));
   res.redirect('/admin/settings?ok=1');
 });
+
+// vendors: accounts, fees, product review, payouts
+router.use('/vendors', require('./vendors').admin);
 
 module.exports = router;

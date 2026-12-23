@@ -197,7 +197,7 @@ function salePct() {
 }
 const salePrice = cents => { const pct = salePct(); return pct && cents ? Math.round(cents * (100 - pct) / 100) : cents; };
 // presale items (title or ships-in mentions 'presale') never get the sitewide sale
-const saleExcluded = p => !!p && (!!p.printify_id || /presale/i.test(`${p.title || ''} ${p.lead_time || ''}`));
+const saleExcluded = p => !!p && (!!p.printify_id || !!p.vendor_id || /presale/i.test(`${p.title || ''} ${p.lead_time || ''}`));
 module.exports.saleExcluded = saleExcluded;
 module.exports.salePct = salePct;
 module.exports.salePrice = salePrice;

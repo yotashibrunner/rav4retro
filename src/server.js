@@ -6,6 +6,7 @@ const { db, UPLOAD_DIR, FILE_DIR, REQUEST_DIR, parseProduct, token, shortCode } 
 const views = require('./views');
 const commerce = require('./commerce');
 const email = require('./email');
+const vendors = require('./vendors');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -50,7 +51,7 @@ app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d' }));
 
 // ---------- storefront ----------
 const activeProducts = (where = '', params = [], limit = 500) =>
-  db.prepare(`SELECT * FROM products WHERE active = 1 ${where} ORDER BY sort ASC, id DESC LIMIT ${limit | 0}`).all(...params).map(parseProduct);
+  db.prepare(`SELECT * FROM products WHERE active = 1 AND ${vendors.SELLABLE_SQL} ${where} ORDER BY sort ASC, id DESC LIMIT ${limit | 0}`).all(...params).map(parseProduct);
 
 app.get('/', (req, res) => {
   // featured first, then newest
@@ -68,7 +69,7 @@ app.get('/shop', (req, res) => {
 });
 
 app.get('/p/:slug', (req, res) => {
-  const p = parseProduct(db.prepare('SELECT * FROM products WHERE slug = ? AND active = 1').get(req.params.slug));
+  const p = parseProduct(db.prepare(`SELECT * FROM products WHERE slug = ? AND active = 1 AND ${vendors.SELLABLE_SQL}`).get(req.params.slug));
   if (!p) { const to = require('./db').slugRedirect(req.params.slug); if (to) return res.redirect(301, '/p/' + to); }
   if (!p) return res.status(404).send(views.message('Not found', '<p>That item isn\'t available. <a href="/shop">Back to shop</a></p>'));
   res.send(views.product(p));
@@ -84,14 +85,14 @@ app.get('/ops/summary', (req, res) => {
   const want = key && require('crypto').createHmac('sha256', key).update('ops-summary-v1').digest('hex');
   const got = String(req.query.t || '');
   if (!want || got.length !== want.length || !require('crypto').timingSafeEqual(Buffer.from(got), Buffer.from(want))) return res.status(404).send('Not found');
-  const orders = db.prepare("SELECT id, number, status, name, total, items, paid_at, created_at FROM orders WHERE status IN ('paid','printing') AND has_physical = 1 ORDER BY paid_at").all()
+  const orders = db.prepare("SELECT id, number, status, name, total, items, paid_at, created_at FROM orders WHERE status IN ('paid','printing') AND has_physical = 1 AND COALESCE(vendor_only,0) = 0 ORDER BY paid_at").all()
     .map(o => ({ id: o.id, number: o.number, status: o.status, name: o.name, total: o.total, paid_at: o.paid_at, items: (() => { try { return JSON.parse(o.items).map(i => `${i.qty || i.quantity || 1}x ${i.title || i.name || ''}`.trim()); } catch { return []; } })() }));
   let requests = [];
   try { requests = db.prepare("SELECT id, number, status, name, title, created_at FROM requests WHERE status IN ('new','reviewing','accepted','paid','in_progress') ORDER BY id").all(); } catch {}
   res.json({ at: new Date().toISOString(), orders, requests });
 });
 
-app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nDisallow: /admin\nDisallow: /cart\nDisallow: /order/\nSitemap: ${siteBase()}/sitemap.xml\n`));
+app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nDisallow: /admin\nDisallow: /cart\nDisallow: /order/\nDisallow: /vendor\nSitemap: ${siteBase()}/sitemap.xml\n`));
 app.get('/sitemap.xml', (req, res) => {
   const b = siteBase(), urls = ['/', '/shop', '/carpet', '/request', ...activeProducts().map(p => `/p/${p.slug}`)];
   res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${xesc(b + u)}</loc></url>`).join('')}</urlset>`);
@@ -99,7 +100,7 @@ app.get('/sitemap.xml', (req, res) => {
 // Google Merchant Center product feed (free Shopping listings): add https://SITE/feed.xml as a scheduled fetch
 app.get('/feed.xml', (req, res) => {
   const b = siteBase(), abs = i => (i && !i.startsWith('http') ? b + i : i), store = db.prepare("SELECT value FROM settings WHERE key = 'store_name'").get()?.value || 'RAV4 Retro';
-  const items = activeProducts().filter(p => p.physical_enabled && p.physical_price > 0 && p.images.length && !p.printify_id).map(p => {
+  const items = activeProducts().filter(p => p.physical_enabled && p.physical_price > 0 && p.images.length && !p.printify_id && !p.vendor_id).map(p => {
     const desc = ((p.fitment ? `Fits ${p.fitment}. ` : '') + String(p.description || '').replace(/[#*_>`]/g, '')).replace(/\s+/g, ' ').trim().slice(0, 4900);
     return `<item><g:id>RR-${String(p.id).padStart(4, '0')}</g:id><title>${xesc(p.title)}</title><description>${xesc(desc)}</description><link>${xesc(b + '/p/' + p.slug)}</link>` +
       `<g:image_link>${xesc(abs(p.images[0]))}</g:image_link>${p.images.slice(1, 10).map(i => `<g:additional_image_link>${xesc(abs(i))}</g:additional_image_link>`).join('')}` +
@@ -237,6 +238,14 @@ app.post('/request/:id/decline', (req, res) => {
   db.prepare("UPDATE requests SET status = 'declined' WHERE id = ? AND status IN ('quoted','accepted')").run(r.id);
   email.send(process.env.ADMIN_EMAIL, `Quote declined: ${r.number}`, `<p>${views.esc(r.name)} declined the quote for ${views.esc(r.title)}.</p>`).catch(() => {});
   res.redirect(`/request/${r.id}?k=${r.access_key}`);
+});
+
+// ---------- vendors ----------
+app.use('/vendor', vendors.portal);
+app.get('/v/:slug', (req, res) => {
+  const html = vendors.storefront(req.params.slug);
+  if (!html) return res.status(404).send(views.message('Not found', '<p><a href="/shop">Back to the shop</a></p>'));
+  res.send(html);
 });
 
 // ---------- admin ----------
