@@ -266,6 +266,7 @@ function product(p) {
           <p class="small muted">Measure the inside of the drawer. ${money(p.sqft_price)}/sq ft${p.min_price ? `, ${money(p.min_price)} minimum` : ''}.</p>` : ''}
         <div class="row-opts">
         ${p.pod ? p.pod.options.map((o, i) => `<label>${esc(o.name.replace(/s$/, ''))}<select class="pod-opt" data-i="${i}">${o.values.map(v => `<option>${esc(v)}</option>`).join('')}</select></label>`).join('') : ''}
+        ${!p.pod && p.bodies.length ? `<label>Body style<select id="body"><option value="">Choose…</option>${p.bodies.map(b => `<option>${esc(b)}</option>`).join('')}</select></label>` : ''}
         ${!p.pod && p.sides.length ? `<label>Drive side<select id="side"><option value="">Choose…</option>${p.sides.map(s => `<option value="${esc(s)}">${esc(({ LHD: 'LHD (left)', RHD: 'RHD (right)' })[s.toUpperCase()] || s)}</option>`).join('')}</select></label>` : ''}
         ${!p.pod && p.colors.length ? `<label>Color<select id="color">${p.colors.map(c => `<option>${esc(c)}</option>`).join('')}</select></label>` : ''}
         ${p.pricing_mode !== 'sqft' ? `<label class="qty-l">Qty<input type="number" id="qty" value="1" min="1" max="${p.stock != null ? Math.max(p.stock, 1) : 50}"></label>` : ''}

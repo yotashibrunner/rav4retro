@@ -53,6 +53,7 @@
         if (!(item.w >= 1 && item.d >= 1)) { alert('Enter your drawer width and depth in inches.'); return; }
       } else item.qty = Math.max(1, Number($('qty').value) || 1);
       if (P.pod) { const pv = podPick(); if (!pv) return; item.pv = pv.id; }
+      if ($('body')) { if (!$('body').value) { alert('Choose your body style: 2-door, 4-door or cabriolet.'); $('body').focus(); return; } item.body = $('body').value; }
       if ($('side')) { if (!$('side').value) { alert('Choose left-hand drive (LHD) or right-hand drive (RHD).'); $('side').focus(); return; } item.side = $('side').value; }
       if ($('color')) item.color = $('color').value;
       if ($('notes') && $('notes').value.trim()) item.notes = $('notes').value.trim();

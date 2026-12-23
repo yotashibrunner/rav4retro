@@ -411,6 +411,7 @@ function productForm(v, p, err = '') {
     <div class="row3"><label>OEM part # (optional)<input name="oem_part" maxlength="60" value="${esc(p.oem_part || '')}"></label>
       <label>Drive side choices (optional)<input name="sides" value="${esc((p.sides || []).join(', '))}" placeholder="LHD, RHD"></label>
       <label class="check"><input type="checkbox" name="active" ${p.active !== 0 || n ? 'checked' : ''}> Show in shop</label></div>
+    ${require('./db').bodyChecks(p.bodies || [])}
     <button class="btn">${n ? 'Add product' : 'Save changes'}</button>
   </form>
   ${n ? '' : `<form method="post" action="/vendor/products/${p.id}/delete" onsubmit="return confirm('Delete this product?')" style="margin-top:22px"><button class="linkbtn danger">Delete product</button></form>`}
@@ -436,6 +437,7 @@ portal.post('/products/:id', (req, res, next) => upload(req, res, err => {
     title: String(b.title || '').trim().slice(0, 200) || 'Untitled', category: cats.includes(b.category) && b.category !== 'merch' ? b.category : cats[0],
     fitment: String(b.fitment || '').slice(0, 160), oem_part: String(b.oem_part || '').slice(0, 60), description: String(b.description || '').slice(0, 8000),
     images: JSON.stringify(images.slice(0, 12)), colors: String(b.colors || '').slice(0, 300),
+    bodies: require('./db').cleanBodies(b.bodies),
     sides: String(b.sides || '').split(',').map(s => s.trim().toUpperCase()).filter(s => s === 'LHD' || s === 'RHD').join(', '),
     physical_price: price || 0, stock: b.stock === '' || b.stock == null ? null : Math.max(0, parseInt(b.stock, 10) || 0), lead_time: String(b.lead_time || '').slice(0, 40),
   };

@@ -397,3 +397,4 @@ details.more[open] summary { margin-bottom: 16px; }
 .vo-ship p { margin: 4px 0; }
 form.inline + form.inline { margin-left: 10px; }
 .two + h2 { margin-top: 30px; }
+.body-checks label.check { display: inline-flex; margin: 0 22px 12px 0; }

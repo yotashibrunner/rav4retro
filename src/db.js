@@ -87,6 +87,7 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 const pcols = db.prepare('PRAGMA table_info(products)').all().map(c => c.name);
 if (!pcols.includes('fitment')) db.exec("ALTER TABLE products ADD COLUMN fitment TEXT DEFAULT ''");
 if (!pcols.includes('oem_part')) db.exec("ALTER TABLE products ADD COLUMN oem_part TEXT DEFAULT ''");
+if (!pcols.includes('bodies')) db.exec("ALTER TABLE products ADD COLUMN bodies TEXT DEFAULT ''"); // body-style options, e.g. '2-door, 4-door, Cabriolet'
 if (!pcols.includes('sides')) db.exec("ALTER TABLE products ADD COLUMN sides TEXT DEFAULT ''"); // drive-side options, e.g. 'LHD, RHD'
 const ocols = db.prepare('PRAGMA table_info(orders)').all().map(c => c.name);
 if (!ocols.includes('discount')) db.exec('ALTER TABLE orders ADD COLUMN discount INTEGER DEFAULT 0');
@@ -149,6 +150,7 @@ function parseProduct(p) {
     images: JSON.parse(p.images || '[]'),
     colors: (p.colors || '').split(',').map(s => s.trim()).filter(Boolean),
     sides: (p.sides || '').split(',').map(s => s.trim()).filter(Boolean),
+    bodies: (p.bodies || '').split(',').map(s => s.trim()).filter(Boolean),
     // print-on-demand item from Printify: { options: [{name, values}], variants: [{id, price, title, opts}] }
     pod: p.printify_id ? (() => { try { return JSON.parse(p.printify_variants || 'null'); } catch { return null; } })() : null,
   };
@@ -202,3 +204,11 @@ module.exports.saleExcluded = saleExcluded;
 module.exports.salePct = salePct;
 module.exports.salePrice = salePrice;
 
+
+// RAV4 body styles a product can be offered in (customer picks one)
+const BODY_STYLES = ['2-door', '4-door', 'Cabriolet'];
+const cleanBodies = v => [].concat(v || []).flatMap(x => String(x).split(',')).map(x => BODY_STYLES.find(b => b.toLowerCase() === x.trim().toLowerCase())).filter((x, i, a) => x && a.indexOf(x) === i).join(', ');
+const bodyChecks = (sel = []) => `<fieldset class="body-checks"><legend>Body styles (customer picks one; none ticked = not asked)</legend>${BODY_STYLES.map(b => `<label class="check"><input type="checkbox" name="bodies" value="${b}" ${sel.includes(b) ? 'checked' : ''}> ${b}</label>`).join('')}</fieldset>`;
+module.exports.BODY_STYLES = BODY_STYLES;
+module.exports.cleanBodies = cleanBodies;
+module.exports.bodyChecks = bodyChecks;
