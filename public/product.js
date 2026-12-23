@@ -28,6 +28,7 @@
       if (!v) return { cents: null, label: 'Not available' };
       return { cents: v.price * q, sub: q > 1 ? `${q} × ${fmt(v.price)}` : '' };
     }
+    if (!n('phys')) return { cents: null, label: 'Price coming soon' };
     return { cents: n('phys') * q, sub: q > 1 ? `${q} × ${fmt(n('phys'))}` : '' };
   }
 
@@ -37,13 +38,13 @@
     box.querySelector('.dig-opts').hidden = v !== 'digital';
     const p = price();
     $('price').innerHTML = p.cents == null ? p.label : fmt(p.cents) + (p.sub ? ` <small>${p.sub}</small>` : '');
-    $('add').disabled = (v === 'physical' && P.out) || (P.pod && !podPick());
+    if ($('add')) $('add').disabled = (v === 'physical' && P.out) || (P.pod && !podPick());
     if ($('pod-na')) $('pod-na').hidden = !P.pod || !!podPick();
   }
 
   box.addEventListener('input', render);
   box.addEventListener('change', render);
-  $('add').addEventListener('click', () => {
+  if ($('add')) $('add').addEventListener('click', () => {
     const v = variant();
     const item = { productId: P.id, variant: v, qty: 1 };
     if (v === 'physical') {
@@ -52,6 +53,7 @@
         if (!(item.w >= 1 && item.d >= 1)) { alert('Enter your drawer width and depth in inches.'); return; }
       } else item.qty = Math.max(1, Number($('qty').value) || 1);
       if (P.pod) { const pv = podPick(); if (!pv) return; item.pv = pv.id; }
+      if ($('side')) { if (!$('side').value) { alert('Choose left-hand drive (LHD) or right-hand drive (RHD).'); $('side').focus(); return; } item.side = $('side').value; }
       if ($('color')) item.color = $('color').value;
       if ($('notes') && $('notes').value.trim()) item.notes = $('notes').value.trim();
     }

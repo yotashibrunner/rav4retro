@@ -41,6 +41,12 @@ function basePriceLine(p, it) {
     opts.push(`${w}" × ${d}" (${area.toFixed(2)} sq ft)`);
     Object.assign(extra, { w, d });
   }
+  if (!(unit > 0)) return { error: `${p.title}: price not set yet, message us to order` };
+  if (p.sides.length) {
+    if (!p.sides.includes(it.side)) return { error: `${p.title}: choose left-hand or right-hand drive` };
+    opts.push(`Drive: ${it.side}`);
+    extra.side = it.side;
+  }
   if (p.colors.length) {
     const c = p.colors.includes(it.color) ? it.color : p.colors[0];
     opts.push(`Color: ${c}`);

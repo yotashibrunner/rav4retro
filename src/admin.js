@@ -350,12 +350,13 @@ function productForm(p) {
     <div class="row3"><label class="check"><input type="checkbox" name="active" ${p.active !== 0 ? 'checked' : ''}> Show in shop</label>
     <label class="check"><input type="checkbox" name="featured" ${p.featured ? 'checked' : ''}> Feature on home page</label>
     <label class="check"><input type="checkbox" name="physical_enabled" ${p.physical_enabled !== 0 ? 'checked' : ''}> Sell the printed part</label></div>
-    <details class="more" ${p.digital_enabled || p.oem_part || p.stock != null || (p.colors || []).length ? 'open' : ''}><summary>More options: colors, stock, OEM #, STL file</summary>
+    <details class="more" ${p.digital_enabled || p.oem_part || p.stock != null || (p.colors || []).length || (p.sides || []).length ? 'open' : ''}><summary>More options: colors, drive side, stock, OEM #, STL file</summary>
       <div class="row3"><label>Colors (comma-separated)<input name="colors" value="${esc((p.colors || []).join(', '))}" placeholder="Black, Gray"></label>
       <label>Stock (blank = made to order)<input name="stock" type="number" min="0" value="${p.stock ?? ''}"></label>
       <label>Ships in<input name="lead_time" value="${esc(p.lead_time || '')}" placeholder="3–5 days"></label></div>
       <div class="row3"><label>OEM part # it replaces<input name="oem_part" maxlength="60" value="${esc(p.oem_part || '')}" placeholder="e.g. 64719-42010"></label>
-      <label>Sort order (low = first)<input name="sort" type="number" value="${p.sort || 0}"></label><span></span></div>
+      <label>Sort order (low = first)<input name="sort" type="number" value="${p.sort || 0}"></label>
+      <label>Drive side choices<input name="sides" value="${esc((p.sides || []).join(', '))}" placeholder="LHD, RHD (blank = not asked)"></label></div>
       <fieldset><legend><label class="check"><input type="checkbox" name="digital_enabled" ${p.digital_enabled ? 'checked' : ''}> Also sell the STL file</label></legend>
         <div class="row2"><label>File price ($)<input name="digital_price" type="number" step="0.01" min="0" value="${d(p.digital_price)}"></label>
         <label>File (.stl, .3mf, .step, .zip)${p.stl_name ? ` — current: <code>${esc(p.stl_name)}</code>` : ''}<input type="file" name="stl" accept=".stl,.3mf,.step,.stp,.obj,.zip"></label></div>
@@ -407,7 +408,7 @@ router.post('/products/:id', productUpload, async (req, res) => {
   const row = {
     title: String(b.title || 'Untitled').slice(0, 200), category: b.category,
     fitment: String(b.fitment || '').slice(0, 160), oem_part: String(b.oem_part || '').slice(0, 60), description: b.description || '',
-    images: JSON.stringify(images), colors: b.colors || '', pricing_mode: b.pricing_mode === 'sqft' ? 'sqft' : 'fixed',
+    images: JSON.stringify(images), colors: b.colors || '', sides: String(b.sides || '').split(',').map(s => s.trim().toUpperCase()).filter(s => s === 'LHD' || s === 'RHD').join(', '), pricing_mode: b.pricing_mode === 'sqft' ? 'sqft' : 'fixed',
     physical_enabled: b.physical_enabled ? 1 : 0, physical_price: cents(b.physical_price), sqft_price: cents(b.sqft_price), min_price: cents(b.min_price),
     stock: b.stock === '' || b.stock == null ? null : Math.max(0, parseInt(b.stock, 10) || 0), lead_time: b.lead_time || '',
     digital_enabled: b.digital_enabled ? 1 : 0, digital_price: cents(b.digital_price), stl_path, stl_name,

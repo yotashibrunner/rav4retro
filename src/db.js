@@ -87,6 +87,7 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 const pcols = db.prepare('PRAGMA table_info(products)').all().map(c => c.name);
 if (!pcols.includes('fitment')) db.exec("ALTER TABLE products ADD COLUMN fitment TEXT DEFAULT ''");
 if (!pcols.includes('oem_part')) db.exec("ALTER TABLE products ADD COLUMN oem_part TEXT DEFAULT ''");
+if (!pcols.includes('sides')) db.exec("ALTER TABLE products ADD COLUMN sides TEXT DEFAULT ''"); // drive-side options, e.g. 'LHD, RHD'
 const ocols = db.prepare('PRAGMA table_info(orders)').all().map(c => c.name);
 if (!ocols.includes('discount')) db.exec('ALTER TABLE orders ADD COLUMN discount INTEGER DEFAULT 0');
 if (!ocols.includes('ship_country')) db.exec("ALTER TABLE orders ADD COLUMN ship_country TEXT DEFAULT 'US'");
@@ -147,6 +148,7 @@ function parseProduct(p) {
     ...p,
     images: JSON.parse(p.images || '[]'),
     colors: (p.colors || '').split(',').map(s => s.trim()).filter(Boolean),
+    sides: (p.sides || '').split(',').map(s => s.trim()).filter(Boolean),
     // print-on-demand item from Printify: { options: [{name, values}], variants: [{id, price, title, opts}] }
     pod: p.printify_id ? (() => { try { return JSON.parse(p.printify_variants || 'null'); } catch { return null; } })() : null,
   };
