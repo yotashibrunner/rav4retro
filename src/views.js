@@ -1,4 +1,4 @@
-const { getSetting, getCategories } = require('./db');
+const { getSetting, getCategories, salePct, salePrice, saleExcluded } = require('./db');
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = c => '$' + (Number(c || 0) / 100).toFixed(2);
@@ -47,7 +47,8 @@ const stripe = (cls = '') => `<div class="stripe ${cls}" aria-hidden="true"><i><
 
 function layout(title, body, { admin = false, bare = false, home = false, desc = '', image = '', url = '', jsonld = null } = {}) {
   const name = getSetting('store_name');
-  const ann = getSetting('announcement');
+  const sp = salePct(), ends = getSetting('sale_ends');
+  const ann = sp ? `Holiday sale: ${sp}% off printed parts${ends ? ` through ${new Date(ends + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}. Discount shows in your cart.` : getSetting('announcement');
   const cats = getCategories();
   const contact = getSetting('contact_email');
   const fb = getSetting('facebook_url');
@@ -90,8 +91,9 @@ ${admin ? '' : `<footer class="foot">${stripe()}<div class="foot-word" aria-hidd
 
 function cardPrice(p) {
   if (p.printify_id && p.pod && new Set(p.pod.variants.map(v => v.price)).size > 1) return 'from ' + money(p.physical_price);
-  if (p.physical_enabled) return p.physical_price > 0 || p.pricing_mode === 'sqft' ? money(p.physical_price) : 'Price coming soon';
-  return money(p.digital_price);
+  const sale = c => (salePct() && !saleExcluded(p) ? `<s style="opacity:.55;font-weight:400">${money(c)}</s> ${money(salePrice(c))}` : money(c));
+  if (p.physical_enabled) return p.physical_price > 0 || p.pricing_mode === 'sqft' ? sale(p.physical_price) : 'Price coming soon';
+  return sale(p.digital_price);
 }
 function productCard(p) {
   const cat = getCategories().find(c => c.key === p.category);
@@ -252,6 +254,7 @@ function product(p) {
         ${p.fitment ? `<div class="wide"><span>Fits</span><b>${esc(p.fitment)}</b></div>` : ''}
       </div>
       <div class="price big" id="price"></div>
+      ${salePct() && !saleExcluded(p) ? `<p class="small" style="margin:-6px 0 10px;color:#b45309"><b>${salePct()}% off</b>, taken off in your cart.</p>` : ''}
       ${both ? `<div class="variant">
         <label><input type="radio" name="variant" value="physical" checked ${outOfStock ? 'disabled' : ''}> Printed part</label>
         <label><input type="radio" name="variant" value="digital" ${outOfStock ? 'checked' : ''}> STL file</label></div>`
@@ -269,7 +272,7 @@ function product(p) {
         ${!p.pod && p.sides.length ? '<p class="small muted">LHD: steering wheel on the left (US, Canada). RHD: steering wheel on the right (Japan, UK, Australia, NZ).</p>' : ''}
         ${p.pod ? '' : '<label>Notes <span class="muted">(optional)</span><input id="notes" maxlength="200" placeholder="Special instructions"></label>'}
         ${p.digital_enabled ? '<p class="small muted license-note">Files are for personal, non-commercial printing only. No sharing or selling files or prints. <a href="/license">File license</a></p>' : ''}
-        <p class="small muted">${p.pod ? 'Made to order' : outOfStock ? '<b>Out of stock.</b> The file is still available.' : p.stock != null ? `${p.stock} in stock` : (p.category === 'carpet' ? 'Made to order' : 'Printed to order')}${p.lead_time ? ` · ships in ${esc(p.lead_time)}` : ''}</p>
+        <p class="small muted">${p.pod ? 'Made to order' : outOfStock ? '<b>Out of stock.</b> The file is still available.' : p.stock != null ? `${p.stock} in stock` : 'Made to order'}${p.lead_time ? ` · ships in ${esc(p.lead_time)}` : ''}</p>
         <p class="small muted" id="pod-na" hidden>That combination isn't available. Try another size or color.</p>
       </div>
       <div class="dig-opts" ${p.physical_enabled ? 'hidden' : ''}><p class="small muted">Instant download after checkout${p.stl_name ? ` · <code>${esc(p.stl_name)}</code>` : ''}. Personal use only.</p></div>
@@ -308,7 +311,7 @@ function requestForm(prefill = {}, error = '') {
   const t = prefill.type || 'part_request';
   return layout('Request a part', `
   <h1 class="page">Request a part</h1>
-  <p class="lede">Tell us what's broken or missing. Photos of the part (or the empty spot where it goes) help most. If we can make it, you'll get a price by email. Nothing is charged until you approve it.</p>
+  <p class="lede">Tell us which part is broken, missing or impossible to find. We read every request and build the most-asked-for parts first. Photos of the part (or the empty spot where it goes) help most. If we make yours, we'll email you when it's in the shop.</p>
   ${error ? `<div class="notice err">${esc(error)}</div>` : ''}
   <form class="form" method="post" action="/request" enctype="multipart/form-data">
     <label>What kind of job?<select name="type" id="rtype">${Object.entries(REQUEST_TYPES).map(([k, v]) => `<option value="${k}" ${k === t ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
@@ -355,7 +358,7 @@ function requestStatus(r, flash) {
      <form method="post" action="/request/${r.id}/pay?k=${esc(r.access_key)}"><button class="btn">Approve &amp; pay ${money(total)}</button></form>
      <form method="post" action="/request/${r.id}/decline?k=${esc(r.access_key)}" onsubmit="return confirm('Decline this quote?')"><button class="linkbtn">No thanks, decline</button></form>
    </div>` : ''}
-  ${['new', 'reviewing'].includes(r.status) ? '<p>Your request is being reviewed. You\'ll receive an email when the quote is ready.</p>' : ''}
+  ${['new', 'reviewing'].includes(r.status) ? '<p>Thanks, it\'s on our list. We build the most-requested parts first and will email you if we make this one.</p>' : ''}
   <dl class="kv">
     <dt>Type</dt><dd>${esc(REQUEST_TYPES[r.type] || r.type)}</dd>
     ${r.vehicle ? `<dt>Vehicle</dt><dd>${esc(r.vehicle)}</dd>` : ''}${r.dimensions ? `<dt>Dimensions</dt><dd>${esc(r.dimensions)}</dd>` : ''}

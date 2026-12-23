@@ -19,7 +19,7 @@ const PAGES = {
 <p>RAV4 Retro is a small, independent maker of reproduction and upgrade parts for first-generation (1996–2000) Toyota RAV4s, based in Ohio. We are not affiliated with, endorsed by or sponsored by Toyota Motor Corporation. "Toyota" and "RAV4" are trademarks of Toyota Motor Corporation and are used only to describe what our parts fit. All of our parts are aftermarket.</p>
 
 <h2>Products</h2>
-<p>Our parts are 3D printed to order. Printed parts can show small layer lines, slight color variation and minor differences from photos. Fitment notes describe the vehicles we've test-fit; production variation, prior repairs and damage on your vehicle can affect fit.</p>
+<p>Our parts are made to order: most are 3D printed, and some (like our MOLLE panels) are cut from steel and painted. Printed parts can show small layer lines and slight color variation; cut steel parts can show minor edge marks from cutting. Any part can differ slightly from photos. Presale items ship within the time shown on the listing; if we can't meet it, we'll contact you and you can choose a full refund. Fitment notes describe the vehicles we've test-fit; production variation, prior repairs and damage on your vehicle can affect fit.</p>
 <p>Our parts are trim, interior, accessory and convenience parts. They are not designed, tested or sold for structural, load-bearing, safety-critical, steering, braking, suspension or occupant-protection use, and must not be used that way. Recovery and trail accessories are for light use only and are not rated recovery gear.</p>
 
 <h2>Installation and use</h2>
