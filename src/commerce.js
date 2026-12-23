@@ -44,6 +44,11 @@ function basePriceLine(p, it) {
     Object.assign(extra, { w, d });
   }
   if (!(unit > 0)) return { error: `${p.title}: price not set yet, message us to order` };
+  if (p.bodies.length) {
+    if (!p.bodies.includes(it.body)) return { error: `${p.title}: choose 2-door, 4-door or cabriolet` };
+    opts.push(`Body: ${it.body}`);
+    extra.body = it.body;
+  }
   if (p.sides.length) {
     if (!p.sides.includes(it.side)) return { error: `${p.title}: choose left-hand or right-hand drive` };
     opts.push(`Drive: ${it.side}`);
