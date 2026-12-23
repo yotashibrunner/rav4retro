@@ -75,4 +75,4 @@ async function requestQuoted(r) {
     <p><a href="${url}" style="background:#24453a;color:#fff;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px">Review &amp; pay</a></p>`));
 }
 
-module.exports = { send, orderConfirmation, adminNewOrder, orderShipped, requestReceived, requestQuoted };
+module.exports = { wrap, orderUrl, send, orderConfirmation, adminNewOrder, orderShipped, requestReceived, requestQuoted };

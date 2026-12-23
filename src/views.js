@@ -45,7 +45,7 @@ const partNo = p => `RR-${String(p.id).padStart(4, '0')}`;
 const ASSET_V = (() => { try { return Math.round(require('fs').statSync(require('path').join(__dirname, '..', 'public', 'style.css')).mtimeMs).toString(36); } catch { return '1'; } })();
 const stripe = (cls = '') => `<div class="stripe ${cls}" aria-hidden="true"><i></i><i></i><i></i></div>`;
 
-function layout(title, body, { admin = false, bare = false, home = false, desc = '', image = '', url = '', jsonld = null } = {}) {
+function layout(title, body, { admin = false, vendor = null, bare = false, home = false, desc = '', image = '', url = '', jsonld = null } = {}) {
   const name = getSetting('store_name');
   const ann = getSetting('announcement');
   const cats = getCategories();
@@ -68,9 +68,10 @@ ${admin ? '' : '<script src="/static/cart.js"></script>'}
 <a class="skip" href="#main">Skip to content</a>
 ${ann && !admin ? `<div class="announce">${esc(ann)}</div>` : ''}
 <header class="top"><div class="wrap nav">
-  <a class="logo" href="${admin ? '/admin' : '/'}" aria-label="${esc(name)}, home"><img src="/static/brand/rr-logo-reverse.svg" alt="${esc(name)}" width="200" height="34">${admin ? '<span class="admin-tag">Admin</span>' : ''}</a>
-  <nav aria-label="Main">${admin ? `
-    <a href="/admin/products">Products</a><a href="/admin/orders">Orders</a><a href="/admin/requests">Requests</a><a href="/admin/photos">Photos</a><a href="/admin/settings">Settings</a><a href="/" target="_blank">View site</a>
+  <a class="logo" href="${vendor ? '/vendor' : admin ? '/admin' : '/'}" aria-label="${esc(name)}, home"><img src="/static/brand/rr-logo-reverse.svg" alt="${esc(name)}" width="200" height="34">${vendor ? '<span class="admin-tag">Seller</span>' : admin ? '<span class="admin-tag">Admin</span>' : ''}</a>
+  <nav aria-label="Main">${vendor ? (vendor.id ? `
+    <a href="/vendor">Orders</a><a href="/vendor/products">Products</a><a href="/vendor/payouts">Payouts</a><a href="/vendor/settings">Settings</a>` : '') : admin ? `
+    <a href="/admin/products">Products</a><a href="/admin/orders">Orders</a><a href="/admin/requests">Requests</a><a href="/admin/vendors">Vendors</a><a href="/admin/photos">Photos</a><a href="/admin/settings">Settings</a><a href="/" target="_blank">View site</a>
   ` : `
     <a href="/shop">Shop</a><a href="/carpet">Carpet</a><a class="hide-sm" href="/request">Request a part</a><a class="hide-sm" href="/#about">About</a>
     <a href="/cart" class="cart-link">Cart <span id="cart-count">0</span></a>`}
@@ -245,7 +246,7 @@ function product(p) {
     <div class="gallery">${p.images.length ? `<img id="main-img" src="${esc(p.images[0])}" alt="${esc(p.title)}">
       ${p.images.length > 1 ? `<div class="thumbs">${p.images.map(i => `<img src="${esc(i)}" alt="" onclick="document.getElementById('main-img').src=this.src">`).join('')}</div>` : ''}` : '<div class="noimg big">Photo coming</div>'}</div>
     <div class="buy" id="buybox" data-id="${p.id}" data-mode="${esc(p.pricing_mode)}" data-phys="${p.physical_price}" data-sqft="${p.sqft_price}" data-min="${p.min_price}" data-dig="${p.digital_price}">
-      <h1>${esc(p.title)}</h1>
+      <h1>${esc(p.title)}</h1>${require('./vendors').sellerLine(p)}
       <div class="specs">
         <div><span>Part no.</span><b>${partNo(p)}</b></div>
         ${p.oem_part ? `<div><span>OEM ref</span><b>${esc(p.oem_part)}</b></div>` : ''}
@@ -269,7 +270,7 @@ function product(p) {
         ${!p.pod && p.sides.length ? '<p class="small muted">LHD: steering wheel on the left (US, Canada). RHD: steering wheel on the right (Japan, UK, Australia, NZ).</p>' : ''}
         ${p.pod ? '' : '<label>Notes <span class="muted">(optional)</span><input id="notes" maxlength="200" placeholder="Special instructions"></label>'}
         ${p.digital_enabled ? '<p class="small muted license-note">Files are for personal, non-commercial printing only. No sharing or selling files or prints. <a href="/license">File license</a></p>' : ''}
-        <p class="small muted">${p.pod ? 'Made to order' : outOfStock ? '<b>Out of stock.</b> The file is still available.' : p.stock != null ? `${p.stock} in stock` : (p.category === 'carpet' ? 'Made to order' : 'Printed to order')}${p.lead_time ? ` · ships in ${esc(p.lead_time)}` : ''}</p>
+        <p class="small muted">${p.pod ? 'Made to order' : outOfStock ? '<b>Out of stock.</b> The file is still available.' : p.stock != null ? `${p.stock} in stock` : (p.category === 'carpet' || p.vendor_id ? 'Made to order' : 'Printed to order')}${p.lead_time ? ` · ships in ${esc(p.lead_time)}` : ''}</p>
         <p class="small muted" id="pod-na" hidden>That combination isn't available. Try another size or color.</p>
       </div>
       <div class="dig-opts" ${p.physical_enabled ? 'hidden' : ''}><p class="small muted">Instant download after checkout${p.stl_name ? ` · <code>${esc(p.stl_name)}</code>` : ''}. Personal use only.</p></div>
@@ -297,6 +298,7 @@ function orderPage(o, downloads, flash) {
   <h1 class="page">Order ${esc(o.number)}</h1>
   <p class="status s-${esc(o.status)}">${esc(ORDER_STATUS[o.status] || o.status)}</p>
   ${o.tracking ? `<p>Tracking (${esc(o.carrier || 'carrier')}): <b>${esc(o.tracking)}</b></p>` : ''}
+  ${require('./vendors').shipmentsHtml(o)}
   ${downloads.length ? `<div class="downloads"><h2>Your files</h2><p class="small muted">Licensed for your personal, non-commercial use only. Please don't share or sell the files or prints made from them. <a href="/license">File license</a></p>${downloads.map(d => `<a class="btn" href="/download/${d.token}">⬇ ${esc(d.file_name)}</a> <span class="small muted">${d.max_count - d.count} downloads left · expires ${new Date(d.expires_at).toLocaleDateString()}</span><br>`).join('')}</div>` : ''}
   <table class="tbl">${lines.map(l => `<tr><td>${esc(l.title)}${l.variant === 'digital' ? ' <span class="pill">STL</span>' : ''}<br><span class="small muted">${esc(l.desc || '')}</span></td><td>× ${l.qty}</td><td class="r">${money(l.unit * l.qty)}</td></tr>`).join('')}
   <tr><td colspan="2">Shipping</td><td class="r">${money(o.shipping)}</td></tr>${o.discount ? `<tr><td colspan="2">Discount${o.promo_code ? ` (${esc(o.promo_code)})` : ''}</td><td class="r">−${money(o.discount)}</td></tr>` : ''}<tr class="tot"><td colspan="2">Total</td><td class="r">${money(o.total)}</td></tr></table>
@@ -375,4 +377,4 @@ function message(title, html) {
 const SWATCH = { red: '#B8322A', blue: '#2F5DA8', gray: '#8C918D', grey: '#8C918D', white: '#F7F7F4', black: '#202322', orange: '#E8742A', green: '#2E4A3B', yellow: '#E6B422', tan: '#CDBA8E' };
 const swatch = c => SWATCH[String(c).toLowerCase()] || '#8C918D';
 
-module.exports = { esc, money, nl2br, layout, home, shop, product, cart, orderPage, requestForm, requestStatus, message, REQUEST_TYPES, REQUEST_STATUS, ORDER_STATUS };
+module.exports = { productCard, esc, money, nl2br, layout, home, shop, product, cart, orderPage, requestForm, requestStatus, message, REQUEST_TYPES, REQUEST_STATUS, ORDER_STATUS };

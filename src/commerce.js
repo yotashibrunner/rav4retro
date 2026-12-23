@@ -7,7 +7,9 @@ const BASE_URL = () => (process.env.BASE_URL || 'http://localhost:3000').replace
 const money = c => '$' + (Number(c || 0) / 100).toFixed(2);
 
 function priceLine(p, it) {
-  if (!p || !p.active) return { error: 'Item no longer available' };
+  if (!p || !p.active || p.review) return { error: 'Item no longer available' };
+  const sellErr = require('./vendors').checkSellable(p);
+  if (sellErr) return { error: sellErr };
   const variant = it.variant === 'digital' ? 'digital' : 'physical';
   const base = { product_id: p.id, slug: p.slug, title: p.title, variant, image: p.images[0] || null };
   if (variant === 'digital') {
@@ -46,7 +48,8 @@ function priceLine(p, it) {
     extra.color = c;
   }
   if (it.notes) { const n = String(it.notes).slice(0, 200); opts.push(`Notes: ${n}`); extra.notes = n; }
-  return { ...base, ...extra, qty, unit, desc: opts.join(' · ') || '3D printed' };
+  if (p.vendor_id) extra.vendor_id = p.vendor_id;
+  return { ...base, ...extra, qty, unit, desc: opts.join(' · ') || (p.vendor_id ? '' : '3D printed') };
 }
 
 // US plus the countries listed in Settings (one per line: CODE|Name|price in dollars)
@@ -69,20 +72,27 @@ function quoteCart(items, { country = 'US' } = {}) {
   }
   const subtotal = lines.reduce((s, l) => s + l.line_total, 0);
   const hasPhysical = lines.some(l => l.variant === 'physical');
-  const physSub = lines.filter(l => l.variant === 'physical').reduce((s, l) => s + l.line_total, 0);
+  // store shipping covers the store's own items; each vendor adds their own shipping charge
+  const house = lines.filter(l => l.variant === 'physical' && !l.vendor_id);
+  const physSub = house.reduce((s, l) => s + l.line_total, 0);
   const flat = parseInt(getSetting('shipping_flat'), 10) || 0;
   const freeOver = parseInt(getSetting('free_shipping_over'), 10) || 0;
   const countries = shippingCountries();
   const dest = countries.find(x => x.code === String(country || 'US').toUpperCase()) || countries[0];
-  const shipping = !hasPhysical ? 0 : dest.code === 'US' ? (freeOver && physSub >= freeOver ? 0 : flat) : dest.rate;
-  return { lines, errors, subtotal, shipping, total: subtotal + shipping, hasPhysical, country: dest.code, countries: countries.map(({ code, name }) => ({ code, name })) };
+  const houseShip = !house.length ? 0 : dest.code === 'US' ? (freeOver && physSub >= freeOver ? 0 : flat) : dest.rate;
+  const vq = require('./vendors').quote(lines, dest.code);
+  errors.push(...vq.errors);
+  const vendorShip = Object.values(vq.ship).reduce((s, x) => s + x, 0);
+  const shipping = houseShip + vendorShip;
+  const vendorOnly = lines.length > 0 && lines.every(l => l.vendor_id);
+  return { lines, errors, subtotal, shipping, total: subtotal + shipping, hasPhysical, vendorShip: vq.ship, vendorOnly, country: dest.code, countries: countries.map(({ code, name }) => ({ code, name })) };
 }
 
-function createOrder({ lines, subtotal, shipping, total, hasPhysical, requestId = null, emailAddr = null, name = null, country = 'US' }) {
+function createOrder({ lines, subtotal, shipping, total, hasPhysical, requestId = null, emailAddr = null, name = null, country = 'US', vendorShip = {}, vendorOnly = false }) {
   const number = shortCode('RR');
   const info = db.prepare(`INSERT INTO orders (number, access_key, items, subtotal, shipping, total, has_physical, request_id, email, name)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(number, token(18), JSON.stringify(lines), subtotal, shipping, total, hasPhysical ? 1 : 0, requestId, emailAddr, name);
-  db.prepare('UPDATE orders SET ship_country = ? WHERE id = ?').run(country || 'US', info.lastInsertRowid);
+  db.prepare('UPDATE orders SET ship_country = ?, vendor_ship = ?, vendor_only = ? WHERE id = ?').run(country || 'US', JSON.stringify(vendorShip || {}), vendorOnly ? 1 : 0, info.lastInsertRowid);
   return db.prepare('SELECT * FROM orders WHERE id = ?').get(info.lastInsertRowid);
 }
 
@@ -115,6 +125,8 @@ async function stripeCheckout(order, { pickup = false } = {}) {
     allow_promotion_codes: true,
   };
   if (order.email) params.customer_email = order.email;
+  // vendor payouts are transfers out of this payment
+  if (lines.some(l => l.vendor_id)) params.payment_intent_data = { transfer_group: order.number };
   if (order.has_physical && !pickup) {
     const cc = order.ship_country || 'US';
     params.shipping_address_collection = { allowed_countries: [cc] };
@@ -185,6 +197,8 @@ async function fulfill(orderId, session) {
   email.adminNewOrder(fresh).catch(e => console.error('email error', e.message));
   // merch lines go to Printify for printing and shipping
   require('./printify').submit(fresh).catch(e => console.error('Printify submit failed', fresh.number, e.message));
+  // vendor items go to each vendor's dashboard
+  await require('./vendors').onPaid(fresh).catch(e => console.error('vendor routing failed', fresh.number, e.message));
   return fresh;
 }
 
