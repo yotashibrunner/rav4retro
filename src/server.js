@@ -112,6 +112,7 @@ app.get('/feed.xml', (req, res) => {
 });
 
 require('./carpets').seed();
+require('./rackpads').seed();
 app.get(['/carpet', '/carpets'], (req, res) => res.send(require('./carpets').page(String(req.query.body || ''))));
 app.get('/cart', (req, res) => res.send(views.cart()));
 app.get(['/terms', '/license', '/returns', '/privacy'], (req, res) => {
